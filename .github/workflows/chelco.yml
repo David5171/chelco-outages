@@ -1,0 +1,37 @@
+name: Lecture carte CHELCO
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: chelco
+  cancel-in-progress: false
+
+jobs:
+  lire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Lire la carte CHELCO
+        run: |
+          mkdir -p data
+          curl -sS --max-time 60 --retry 3 --retry-delay 10 -A "Mozilla/5.0" \
+            -o /tmp/summary.json \
+            "https://outageview.chelco.com:8080/data/outageSummary.json"
+          python3 -c "import json; d=json.load(open('/tmp/summary.json')); print('Coupes maintenant :', d.get('customersOutNow'), '| mise a jour :', d.get('updateTime'))"
+          cp /tmp/summary.json data/chelco-summary.json
+
+      - name: Enregistrer
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/chelco-summary.json
+          git diff --cached --quiet || git commit -m "Carte CHELCO"
+          git push
